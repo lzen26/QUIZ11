@@ -1,65 +1,245 @@
-import Image from "next/image";
+'use client';
+import React, { useEffect, useState } from 'react';
+import {
+  Layout,
+  Typography,
+  Table,
+  Button,
+  Modal,
+  Form,
+  Input,
+  Space,
+  Popconfirm,
+  message,
+  Spin,
+} from 'antd';
 
-export default function Home() {
+const { Content } = Layout;
+const { Title } = Typography;
+
+let mockStudents = [
+  { id: 1, name: 'Budi Santoso', email: 'budi@gmail.com', city: 'Jakarta' },
+  { id: 2, name: 'Siti Aminah', email: 'siti@gmail.com', city: 'Bandung' },
+];
+
+const api = {
+  async getAll() {
+    await new Promise((r) => setTimeout(r, 300));
+    return [...mockStudents];
+  },
+  async create(data) {
+    await new Promise((r) => setTimeout(r, 300));
+    const newStudent = { id: Date.now(), ...data };
+    mockStudents.push(newStudent);
+    return newStudent;
+  },
+  async update(id, data) {
+    await new Promise((r) => setTimeout(r, 300));
+    const index = mockStudents.findIndex((s) => s.id === id);
+    if (index === -1) throw new Error('Not found');
+    mockStudents[index] = { ...mockStudents[index], ...data };
+    return mockStudents[index];
+  },
+  async delete(id) {
+    await new Promise((r) => setTimeout(r, 300));
+    mockStudents = mockStudents.filter((s) => s.id !== id);
+    return { message: 'Deleted' };
+  },
+};
+
+export default function StudentsCRUD() {
+  const [students, setStudents] = useState([]);
+  const [filtered, setFiltered] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [isEdit, setIsEdit] = useState(false);
+  const [current, setCurrent] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [search, setSearch] = useState('');
+  const [form] = Form.useForm();
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const data = await api.getAll();
+      setStudents(data);
+      setFiltered(data);
+    } catch {
+      message.error('Gagal memuat data siswa');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  // 🔍 Filter real-time
+  useEffect(() => {
+    const f = students.filter((s) =>
+      s.name.toLowerCase().includes(search.toLowerCase())
+    );
+    setFiltered(f);
+  }, [search, students]);
+
+  const openAdd = () => {
+    setIsEdit(false);
+    form.resetFields();
+    setModalVisible(true);
+  };
+
+  const openEdit = (record) => {
+    setIsEdit(true);
+    setCurrent(record);
+    form.setFieldsValue(record);
+    setModalVisible(true);
+  };
+
+  const handleFinish = async (values) => {
+    setSubmitting(true);
+    try {
+      if (isEdit) {
+        await api.update(current.id, values);
+        message.success('Data siswa berhasil diperbarui');
+      } else {
+        await api.create(values);
+        message.success('Siswa baru berhasil ditambahkan');
+      }
+      setModalVisible(false);
+      form.resetFields();
+      fetchData();
+    } catch {
+      message.error('Terjadi kesalahan');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (record) => {
+    setLoading(true);
+    try {
+      await api.delete(record.id);
+      message.success('Siswa berhasil dihapus');
+      fetchData();
+    } catch {
+      message.error('Gagal menghapus data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const columns = [
+    { title: 'Nama', dataIndex: 'name', key: 'name' },
+    { title: 'Email', dataIndex: 'email', key: 'email' },
+    { title: 'Kota', dataIndex: 'city', key: 'city' },
+    {
+      title: 'Aksi',
+      key: 'actions',
+      render: (_, record) => (
+        <Space>
+          <Button type="primary" onClick={() => openEdit(record)}>
+            Edit
+          </Button>
+          <Popconfirm
+            title={`Hapus ${record.name}?`}
+            okText="Hapus"
+            cancelText="Batal"
+            onConfirm={() => handleDelete(record)}
+          >
+            <Button danger>Hapus</Button>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.js file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+    <Layout style={{ padding: 24 }}>
+      <Content
+        style={{
+          background: '#fff',
+          padding: 24,
+          borderRadius: 12,
+          boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+        }}
+      >
+        <Title level={3}>CRUD Siswa (Ant Design + Mock API)</Title>
+
+        <Space style={{ marginBottom: 16 }}>
+          <Button type="primary" onClick={openAdd}>
+            Tambah Siswa
+          </Button>
+          <Button onClick={fetchData}>Refresh</Button>
+
+          {/* ✅ FIX: Ganti addonAfter jadi Space.Compact */}
+          <Space.Compact>
+            <Input
+              placeholder="Cari nama siswa..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              allowClear
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+          </Space.Compact>
+        </Space>
+
+        <Spin spinning={loading}>
+          <Table
+            columns={columns}
+            dataSource={filtered}
+            rowKey="id"
+            bordered
+            pagination={{ pageSize: 6 }}
+          />
+        </Spin>
+
+        {/* Modal Form */}
+        <Modal
+          title={isEdit ? 'Edit Siswa' : 'Tambah Siswa'}
+          open={modalVisible}
+          onCancel={() => setModalVisible(false)}
+          footer={null}
+          destroyOnHidden // ✅ FIX: ganti dari destroyOnClose ke destroyOnHidden
+        >
+          <Form form={form} layout="vertical" onFinish={handleFinish}>
+            <Form.Item
+              label="Nama"
+              name="name"
+              rules={[{ required: true, message: 'Nama wajib diisi' }]}
+            >
+              <Input placeholder="Masukkan nama siswa" />
+            </Form.Item>
+
+            <Form.Item
+              label="Email"
+              name="email"
+              rules={[
+                { required: true, message: 'Email wajib diisi' },
+                { type: 'email', message: 'Format email tidak valid' },
+              ]}
+            >
+              <Input placeholder="Masukkan email" />
+            </Form.Item>
+
+            <Form.Item
+              label="Kota"
+              name="city"
+              rules={[{ required: true, message: 'Kota wajib diisi' }]}
+            >
+              <Input placeholder="Masukkan kota" />
+            </Form.Item>
+
+            <Form.Item style={{ textAlign: 'right' }}>
+              <Button onClick={() => setModalVisible(false)} style={{ marginRight: 8 }}>
+                Batal
+              </Button>
+              <Button type="primary" htmlType="submit" loading={submitting}>
+                {isEdit ? 'Perbarui' : 'Simpan'}
+              </Button>
+            </Form.Item>
+          </Form>
+        </Modal>
+      </Content>
+    </Layout>
   );
 }
